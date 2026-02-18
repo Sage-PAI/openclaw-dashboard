@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenClaw Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              ocBg: "#0d1117",
+              ocCard: "#161b22",
+              ocBorder: "#30363d",
+              ocText: "#c9d1d9",
+              ocAccent: "#58a6ff",
+              ocSuccess: "#3fb950",
+              ocWarning: "#d29922",
+              ocError: "#f85149",
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+  <body class="h-full bg-ocBg text-ocText">
+    <div class="min-h-full flex flex-col">
+      <header class="border-b border-ocBorder bg-ocCard/80 backdrop-blur">
+        <div class="mx-auto w-full max-w-[1700px] px-4 py-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-2">
+              <span class="text-2xl">🦾</span>
+              <h1 class="text-lg font-semibold tracking-tight">OpenClaw Dashboard</h1>
+            </div>
+            <div class="ml-auto flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-2 rounded-md border border-ocBorder px-3 py-1.5 text-sm">
+                <span id="connectionDot" class="h-2.5 w-2.5 rounded-full bg-ocError"></span>
+                <span id="connectionLabel">Disconnected</span>
+              </div>
+              <button
+                id="refreshButton"
+                type="button"
+                class="rounded-md border border-ocBorder bg-ocCard px-3 py-1.5 text-sm hover:border-ocAccent"
+              >
+                Refresh
+              </button>
+              <div class="flex items-center gap-2 rounded-md border border-ocBorder px-3 py-1.5 text-sm">
+                <label for="autoRefreshToggle" class="select-none">Auto</label>
+                <input id="autoRefreshToggle" type="checkbox" class="h-4 w-4 accent-ocAccent" checked />
+                <select
+                  id="intervalSelect"
+                  class="rounded bg-ocBg px-2 py-1 text-sm border border-ocBorder focus:outline-none focus:ring-1 focus:ring-ocAccent"
+                >
+                  <option value="5000">5s</option>
+                  <option value="10000" selected>10s</option>
+                  <option value="30000">30s</option>
+                  <option value="manual">manual</option>
+                </select>
+              </div>
+              <div id="loadingIndicator" class="hidden items-center gap-2 text-sm text-ocAccent">
+                <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" opacity="0.2"></circle>
+                  <path
+                    d="M22 12a10 10 0 0 1-10 10"
+                    stroke="currentColor"
+                    stroke-width="3"
+                    fill="none"
+                    stroke-linecap="round"
+                  ></path>
+                </svg>
+                <span>Refreshing</span>
+              </div>
+              <button
+                id="settingsButton"
+                type="button"
+                class="rounded-md border border-ocBorder bg-ocCard px-3 py-1.5 text-sm hover:border-ocAccent"
+                aria-label="Settings"
+              >
+                ⚙
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="mx-auto w-full max-w-[1700px] flex-1 px-4 py-4">
+        <div class="grid h-full grid-cols-1 gap-4 lg:grid-cols-12">
+          <section class="rounded-lg border border-ocBorder bg-ocCard p-4 lg:col-span-2">
+            <div class="mb-3 flex items-center justify-between">
+              <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Agent Roster</h2>
+            </div>
+            <div id="agentRoster" class="space-y-2"></div>
+          </section>
+
+          <section class="rounded-lg border border-ocBorder bg-ocCard p-4 lg:col-span-5">
+            <div class="mb-3 flex flex-wrap items-center gap-2">
+              <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Active Sessions</h2>
+              <div class="ml-auto flex flex-wrap items-center gap-2 text-xs">
+                <label class="flex items-center gap-1">
+                  <span class="text-slate-400">Active mins</span>
+                  <input
+                    id="activeMinutesInput"
+                    type="number"
+                    min="1"
+                    max="720"
+                    value="60"
+                    class="w-16 rounded border border-ocBorder bg-ocBg px-1.5 py-1 text-ocText"
+                  />
+                </label>
+                <label class="flex items-center gap-1">
+                  <span class="text-slate-400">Preview msgs</span>
+                  <input
+                    id="messageLimitInput"
+                    type="number"
+                    min="1"
+                    max="10"
+                    value="3"
+                    class="w-14 rounded border border-ocBorder bg-ocBg px-1.5 py-1 text-ocText"
+                  />
+                </label>
+              </div>
+            </div>
+            <div id="sessionsList" class="space-y-3"></div>
+          </section>
+
+          <section class="rounded-lg border border-ocBorder bg-ocCard p-4 lg:col-span-5">
+            <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-300">Session Detail</h2>
+            <div id="sessionDetail" class="h-full"></div>
+          </section>
+        </div>
+      </main>
+
+      <footer class="border-t border-ocBorder bg-ocCard/80">
+        <div class="mx-auto flex w-full max-w-[1700px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-xs text-slate-400">
+          <span id="gatewayInfo">Gateway: not configured</span>
+          <span id="lastRefreshInfo">Last refresh: never</span>
+          <span id="sessionCountInfo">Active sessions: 0</span>
+        </div>
+      </footer>
+    </div>
+
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4">
+      <div class="w-full max-w-lg rounded-lg border border-ocBorder bg-ocCard p-4 shadow-2xl">
+        <h3 class="mb-3 text-base font-semibold">Gateway Settings</h3>
+        <form id="settingsForm" class="space-y-3">
+          <label class="block text-sm">
+            <span class="mb-1 block text-slate-300">Host</span>
+            <input
+              id="hostInput"
+              type="text"
+              placeholder="Leave empty to use built-in proxy"
+              class="w-full rounded border border-ocBorder bg-ocBg px-3 py-2 text-ocText focus:outline-none focus:ring-1 focus:ring-ocAccent"
+            />
+          </label>
+          <label class="block text-sm">
+            <span class="mb-1 block text-slate-300">Bearer Token</span>
+            <input
+              id="tokenInput"
+              type="password"
+              placeholder="token"
+              class="w-full rounded border border-ocBorder bg-ocBg px-3 py-2 text-ocText focus:outline-none focus:ring-1 focus:ring-ocAccent"
+              required
+            />
+          </label>
+          <div class="flex justify-end gap-2 pt-2">
+            <button
+              id="cancelSettingsButton"
+              type="button"
+              class="rounded border border-ocBorder px-3 py-1.5 text-sm hover:border-ocAccent"
+            >
+              Cancel
+            </button>
+            <button type="submit" class="rounded bg-ocAccent px-3 py-1.5 text-sm font-medium text-black">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] space-y-2"></div>
+
+    <script>
+      const STORAGE_KEY = "openclaw.dashboard.config";
+      const STORAGE_SELECTED = "openclaw.dashboard.selected";
+      const AGENTS = [
+        { id: "main", emoji: "🌿", name: "Sage" },
+        { id: "scout", emoji: "🔭", name: "Scout" },
+        { id: "observer", emoji: "👁️", name: "Observer" },
+        { id: "analyst", emoji: "🔬", name: "Analyst" },
+        { id: "forge", emoji: "🔨", name: "Forge" },
+        { id: "reviewer", emoji: "🧪", name: "Reviewer" },
+        { id: "warden", emoji: "🛡️", name: "Warden" },
+        { id: "scribe", emoji: "✒️", name: "Scribe" },
+      ];
+      const state = {
+        host: "",
+        token: "",
+        sessions: [],
+        selectedSessionKey: localStorage.getItem(STORAGE_SELECTED) || "",
+        selectedAgent: "all",
+        autoRefresh: true,
+        refreshInterval: 10000,
+        refreshTimer: null,
+        connected: false,
+        gatewayVersion: "unknown",
+        statusBySession: new Map(),
+        historyBySession: new Map(),
+        settingsLocked: false,
+      };
+
+      const elements = {
+        connectionDot: document.getElementById("connectionDot"),
+        connectionLabel: document.getElementById("connectionLabel"),
+        refreshButton: document.getElementById("refreshButton"),
+        autoRefreshToggle: document.getElementById("autoRefreshToggle"),
+        intervalSelect: document.getElementById("intervalSelect"),
+        settingsButton: document.getElementById("settingsButton"),
+        loadingIndicator: document.getElementById("loadingIndicator"),
+        agentRoster: document.getElementById("agentRoster"),
+        sessionsList: document.getElementById("sessionsList"),
+        sessionDetail: document.getElementById("sessionDetail"),
+        gatewayInfo: document.getElementById("gatewayInfo"),
+        lastRefreshInfo: document.getElementById("lastRefreshInfo"),
+        sessionCountInfo: document.getElementById("sessionCountInfo"),
+        settingsModal: document.getElementById("settingsModal"),
+        settingsForm: document.getElementById("settingsForm"),
+        hostInput: document.getElementById("hostInput"),
+        tokenInput: document.getElementById("tokenInput"),
+        cancelSettingsButton: document.getElementById("cancelSettingsButton"),
+        toastContainer: document.getElementById("toastContainer"),
+        activeMinutesInput: document.getElementById("activeMinutesInput"),
+        messageLimitInput: document.getElementById("messageLimitInput"),
+      };
+
+      function normalizeHost(value) {
+        let host = value.trim();
+        if (!/^https?:\/\//i.test(host)) host = `http://${host}`;
+        return host.replace(/\/+$/, "");
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#039;");
+      }
+
+      function truncate(value, max = 140) {
+        const text = String(value ?? "");
+        return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+      }
+
+      function formatRelativeTime(value) {
+        if (!value) return "unknown";
+        const ts = typeof value === "number" ? value : Date.parse(value);
+        if (Number.isNaN(ts)) return "unknown";
+        const diff = Math.max(0, Date.now() - ts);
+        const sec = Math.floor(diff / 1000);
+        if (sec < 5) return "just now";
+        if (sec < 60) return `${sec}s ago`;
+        const min = Math.floor(sec / 60);
+        if (min < 60) return `${min}m ago`;
+        const hrs = Math.floor(min / 60);
+        if (hrs < 24) return `${hrs}h ago`;
+        return `${Math.floor(hrs / 24)}d ago`;
+      }
+
+      function showToast(message, kind = "error") {
+        const tone = kind === "success" ? "bg-ocSuccess/20 border-ocSuccess" : "bg-ocError/20 border-ocError";
+        const toast = document.createElement("div");
+        toast.className = `max-w-sm rounded border px-3 py-2 text-sm ${tone}`;
+        toast.textContent = message;
+        elements.toastContainer.appendChild(toast);
+        window.setTimeout(() => toast.remove(), 4200);
+      }
+
+      function updateConnectionStatus(connected, label = "") {
+        state.connected = connected;
+        elements.connectionDot.className = `h-2.5 w-2.5 rounded-full ${connected ? "bg-ocSuccess" : "bg-ocError"}`;
+        elements.connectionLabel.textContent = label || (connected ? "Connected" : "Disconnected");
+      }
+
+      function toggleLoading(show) {
+        elements.loadingIndicator.classList.toggle("hidden", !show);
+        elements.loadingIndicator.classList.toggle("flex", show);
+      }
+
+      function getAgentInfo(agentId) {
+        return AGENTS.find((agent) => agent.id === agentId) || { id: agentId || "unknown", emoji: "🤖", name: agentId || "Unknown" };
+      }
+
+      function detectAgentId(source) {
+        const values = [source?.agentId, source?.agent, source?.kind, source?.id, source?.key, source?.sessionKey]
+          .filter(Boolean)
+          .map((value) => String(value).toLowerCase());
+        for (const id of AGENTS.map((agent) => agent.id)) {
+          if (values.some((value) => value.includes(id))) return id;
+        }
+        return "unknown";
+      }
+
+      function extractText(value) {
+        if (typeof value === "string") return value;
+        if (Array.isArray(value)) return value.map(extractText).join(" ");
+        if (value && typeof value === "object") {
+          if (typeof value.text === "string") return value.text;
+          if (typeof value.content === "string") return value.content;
+          return JSON.stringify(value);
+        }
+        return "";
+      }
+
+      function normalizeUsage(session) {
+        const usage = session?.usage || session?.tokens || session?.tokenUsage || {};
+        const input = Number(usage.input ?? usage.promptTokens ?? session.inputTokens ?? 0);
+        const output = Number(usage.output ?? usage.completionTokens ?? session.outputTokens ?? 0);
+        const total = Number(usage.total ?? usage.totalTokens ?? session.totalTokens ?? input + output);
+        return { input, output, total };
+      }
+
+      function getStatus(session) {
+        const status = String(session?.status || session?.state || "").toLowerCase();
+        if (status.includes("error") || session?.error) return "error";
+        if (status.includes("run") || status.includes("active")) return "running";
+        const lastTs = Date.parse(session.lastActivity || session.updatedAt || session.timestamp || "");
+        return !Number.isNaN(lastTs) && Date.now() - lastTs < 120000 ? "running" : "idle";
+      }
+
+      function normalizeSession(raw) {
+        const key = String(raw?.sessionKey || raw?.key || raw?.id || "unknown");
+        const messageCandidates = raw?.messages || raw?.preview || [];
+        const messages = Array.isArray(messageCandidates) ? messageCandidates.slice(-3).map((entry) => {
+          let text = "";
+          if (Array.isArray(entry?.content)) {
+            text = entry.content.filter((c) => c.type === "text").map((c) => c.text).join(" ");
+          } else {
+            text = extractText(entry?.content ?? entry?.message ?? entry);
+          }
+          return { role: entry?.role || "assistant", content: truncate(text, 120) };
+        }) : [];
+        return {
+          key,
+          full: raw,
+          agentId: detectAgentId(raw),
+          channel: raw?.channel || raw?.lastChannel || "unknown",
+          chatType: raw?.chatType || raw?.chat || raw?.kind || "dm",
+          model: raw?.model || raw?.status?.model || "unknown",
+          usage: { input: 0, output: 0, total: Number(raw?.totalTokens ?? 0) },
+          cost: raw?.cost ?? null,
+          lastActivity: raw?.lastActivity || raw?.updatedAt || raw?.timestamp || "",
+          status: getStatus(raw),
+          messages,
+        };
+      }
+
+      function parseListResponse(payload) {
+        const unwrapped = unwrapResult(payload);
+        if (Array.isArray(unwrapped)) return unwrapped;
+        if (Array.isArray(unwrapped?.sessions)) return unwrapped.sessions;
+        if (Array.isArray(unwrapped?.items)) return unwrapped.items;
+        if (Array.isArray(unwrapped?.data)) return unwrapped.data;
+        return [];
+      }
+
+      function unwrapResult(payload) {
+        // OpenClaw wraps tool results in { content, details } — prefer details
+        if (payload?.result?.details) return payload.result.details;
+        if (payload?.result) return payload.result;
+        if (payload?.details) return payload.details;
+        return payload;
+      }
+
+      function parseMessages(payload) {
+        const unwrapped = unwrapResult(payload);
+        const list = Array.isArray(unwrapped) ? unwrapped : unwrapped?.messages || unwrapped?.items || unwrapped?.data || [];
+        if (!Array.isArray(list)) return [];
+        const result = [];
+        for (const msg of list) {
+          const role = String(msg?.role || msg?.type || "assistant");
+          const ts = msg?.timestamp || msg?.time || msg?.createdAt || "";
+          // OpenClaw content is an array of typed blocks
+          if (Array.isArray(msg?.content)) {
+            for (const block of msg.content) {
+              if (block.type === "thinking") continue; // skip thinking blocks
+              if (block.type === "toolCall") {
+                result.push({
+                  role: "tool",
+                  content: JSON.stringify(block.arguments || {}, null, 2),
+                  timestamp: ts,
+                  toolName: block.name || "tool_call",
+                  toolArgs: block.arguments || null,
+                });
+              } else if (block.type === "text" && block.text) {
+                result.push({ role, content: block.text, timestamp: ts, toolName: "", toolArgs: null });
+              }
+            }
+          } else if (role === "toolResult") {
+            const text = Array.isArray(msg.content)
+              ? msg.content.map((c) => c.text || "").join("\n")
+              : extractText(msg.content);
+            result.push({
+              role: "tool",
+              content: text,
+              timestamp: ts,
+              toolName: msg.toolName || "result",
+              toolArgs: null,
+            });
+          } else {
+            result.push({
+              role,
+              content: extractText(msg?.content ?? msg?.message ?? ""),
+              timestamp: ts,
+              toolName: msg?.toolName || "",
+              toolArgs: msg?.args || msg?.arguments || null,
+            });
+          }
+        }
+        return result;
+      }
+
+      async function invokeTool(tool, args) {
+        // Always use the built-in proxy to avoid CORS issues
+        const url = "/api/tools/invoke";
+        const response = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${state.token}`,
+          },
+          body: JSON.stringify({ tool, args }),
+        });
+        if (response.status === 401 || response.status === 403) {
+          throw new Error("Authentication failed");
+        }
+        if (!response.ok) {
+          throw new Error(`Request failed (${response.status})`);
+        }
+        const data = await response.json();
+        if (data?.ok === false) {
+          throw new Error(data?.error || "Gateway returned an error");
+        }
+        return data?.result ?? data?.data ?? data;
+      }
+
+      function renderRoster() {
+        const activityByAgent = new Map();
+        for (const session of state.sessions) {
+          const existing = activityByAgent.get(session.agentId);
+          if (!existing || Date.parse(session.lastActivity || 0) > Date.parse(existing.lastActivity || 0)) {
+            activityByAgent.set(session.agentId, session);
+          }
+        }
+        const rows = [{ id: "all", emoji: "🧩", name: "All Agents" }, ...AGENTS];
+        elements.agentRoster.innerHTML = rows
+          .map((agent) => {
+            const session = activityByAgent.get(agent.id);
+            const active = agent.id === "all" ? state.sessions.length > 0 : !!session;
+            const model = session?.model || "—";
+            const selected = state.selectedAgent === agent.id;
+            return `
+              <button data-agent="${escapeHtml(agent.id)}" class="w-full rounded border px-3 py-2 text-left transition ${
+                selected ? "border-ocAccent bg-ocAccent/10" : "border-ocBorder hover:border-ocAccent/70"
+              }">
+                <div class="flex items-center justify-between">
+                  <div class="font-medium">${escapeHtml(agent.emoji)} ${escapeHtml(agent.name)}</div>
+                  <span class="text-xs ${active ? "text-ocSuccess" : "text-slate-500"}">${active ? "active" : "idle"}</span>
+                </div>
+                <div class="mt-1 text-xs text-slate-400">${escapeHtml(model)}</div>
+              </button>
+            `;
+          })
+          .join("");
+        elements.agentRoster.querySelectorAll("button[data-agent]").forEach((button) => {
+          button.addEventListener("click", () => {
+            state.selectedAgent = button.dataset.agent || "all";
+            renderRoster();
+            renderSessions();
+          });
+        });
+      }
+
+      function renderSessions() {
+        const filtered = state.selectedAgent === "all"
+          ? state.sessions
+          : state.sessions.filter((session) => session.agentId === state.selectedAgent);
+        if (!filtered.length) {
+          elements.sessionsList.innerHTML =
+            '<div class="rounded border border-dashed border-ocBorder px-4 py-8 text-center text-sm text-slate-400">No active sessions</div>';
+          return;
+        }
+        elements.sessionsList.innerHTML = filtered
+          .map((session) => {
+            const agent = getAgentInfo(session.agentId);
+            const selected = session.key === state.selectedSessionKey;
+            const statusClass = session.status === "error" ? "text-ocError" : session.status === "running" ? "text-ocSuccess" : "text-ocWarning";
+            const preview = session.messages.length
+              ? `<ul class="mt-2 space-y-1 text-xs text-slate-300">${session.messages
+                  .map((msg) => `<li><span class="text-slate-500">${escapeHtml(msg.role)}:</span> ${escapeHtml(msg.content)}</li>`)
+                  .join("")}</ul>`
+              : '<p class="mt-2 text-xs text-slate-500">No message preview</p>';
+            return `
+              <button data-session="${escapeHtml(session.key)}" class="w-full rounded-lg border p-3 text-left transition ${
+                selected ? "border-ocAccent bg-ocAccent/10" : "border-ocBorder hover:border-ocAccent/70"
+              }">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="font-medium">${escapeHtml(agent.emoji)} ${escapeHtml(agent.name)} · ${escapeHtml(truncate(session.key, 22))}</div>
+                    <div class="text-xs text-slate-400">${escapeHtml(session.channel)} · ${escapeHtml(session.chatType)} · ${escapeHtml(session.model)}</div>
+                  </div>
+                  <span class="text-xs font-semibold uppercase ${statusClass}">${escapeHtml(session.status)}</span>
+                </div>
+                <div class="mt-2 flex gap-4 text-xs text-slate-300">
+                  <span>Context: ${escapeHtml(Math.round(session.usage.total / 1000))}k tokens</span>
+                </div>
+                <div class="mt-1 text-xs text-slate-400">Last activity: ${escapeHtml(formatRelativeTime(session.lastActivity))}</div>
+                ${preview}
+              </button>
+            `;
+          })
+          .join("");
+        elements.sessionsList.querySelectorAll("button[data-session]").forEach((button) => {
+          button.addEventListener("click", () => {
+            const sessionKey = button.dataset.session;
+            if (!sessionKey) return;
+            selectSession(sessionKey);
+          });
+        });
+      }
+
+      function renderSessionDetail() {
+        const key = state.selectedSessionKey;
+        if (!key) {
+          elements.sessionDetail.innerHTML =
+            '<div class="rounded border border-dashed border-ocBorder px-4 py-8 text-center text-sm text-slate-400">Select a session to view details.</div>';
+          return;
+        }
+        const session = state.sessions.find((entry) => entry.key === key);
+        if (!session) {
+          elements.sessionDetail.innerHTML =
+            '<div class="rounded border border-dashed border-ocBorder px-4 py-8 text-center text-sm text-slate-400">Selected session is no longer active.</div>';
+          return;
+        }
+        const status = state.statusBySession.get(key) || {};
+        const history = state.historyBySession.get(key) || [];
+        const messageRows = history.length
+          ? history
+              .map((msg) => {
+                const role = msg.role.toLowerCase();
+                if (role.includes("tool") || msg.toolName) {
+                  const toolName = msg.toolName || "tool_call";
+                  const args = msg.toolArgs == null ? msg.content : JSON.stringify(msg.toolArgs, null, 2);
+                  return `
+                    <details class="rounded border border-ocBorder bg-orange-500/10 p-2 text-xs">
+                      <summary class="cursor-pointer font-medium text-orange-300">${escapeHtml(toolName)} · ${escapeHtml(truncate(args, 80))}</summary>
+                      <pre class="mt-2 whitespace-pre-wrap break-words text-orange-100">${escapeHtml(args)}</pre>
+                    </details>
+                  `;
+                }
+                const tone =
+                  role === "user"
+                    ? "border-blue-400/40 bg-blue-500/10 text-blue-100"
+                    : role === "assistant"
+                      ? "border-green-400/40 bg-green-500/10 text-green-100"
+                      : "border-slate-500/40 bg-slate-500/10 text-slate-100";
+                return `
+                  <div class="rounded border p-2 text-sm ${tone}">
+                    <div class="mb-1 text-[11px] uppercase tracking-wide text-slate-300">${escapeHtml(msg.role)} · ${escapeHtml(
+                      formatRelativeTime(msg.timestamp),
+                    )}</div>
+                    <div class="whitespace-pre-wrap break-words">${escapeHtml(msg.content || "[empty]")}</div>
+                  </div>
+                `;
+              })
+              .join("")
+          : '<div class="rounded border border-dashed border-ocBorder px-3 py-6 text-center text-xs text-slate-400">No message history</div>';
+        elements.sessionDetail.innerHTML = `
+          <div class="flex h-full min-h-[500px] flex-col gap-3">
+            <div class="rounded border border-ocBorder p-2 text-xs whitespace-pre-wrap font-mono">${escapeHtml(status.statusText || `Session: ${key}\nModel: ${session.model}\nTokens: ${session.usage.total}`)}</div>
+            <div id="messageHistory" class="flex-1 space-y-2 overflow-y-auto rounded border border-ocBorder p-2">${messageRows}</div>
+            <form id="steerForm" class="flex gap-2">
+              <input
+                id="steerInput"
+                type="text"
+                required
+                placeholder="Steer this session..."
+                class="flex-1 rounded border border-ocBorder bg-ocBg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ocAccent"
+              />
+              <button id="steerSendButton" type="submit" class="rounded bg-ocAccent px-3 py-2 text-sm font-medium text-black">Send</button>
+            </form>
+          </div>
+        `;
+        const steerForm = document.getElementById("steerForm");
+        steerForm.addEventListener("submit", onSteerSubmit);
+      }
+
+      function updateFooter(listPayload) {
+        let hostLabel = "not configured";
+        let portLabel = "n/a";
+        if (state.host) {
+          try {
+            const url = new URL(state.host);
+            hostLabel = url.hostname;
+            portLabel = url.port || "18789";
+          } catch {
+            hostLabel = state.host;
+            portLabel = "18789";
+          }
+        }
+        state.gatewayVersion = listPayload?.version || listPayload?.gateway?.version || state.gatewayVersion;
+        elements.gatewayInfo.textContent = `Gateway: ${hostLabel}:${portLabel} · v${state.gatewayVersion}`;
+        elements.lastRefreshInfo.textContent = `Last refresh: ${new Date().toLocaleTimeString()}`;
+        elements.sessionCountInfo.textContent = `Active sessions: ${state.sessions.length}`;
+      }
+
+      function scheduleRefresh() {
+        if (state.refreshTimer) {
+          clearInterval(state.refreshTimer);
+          state.refreshTimer = null;
+        }
+        if (!state.autoRefresh || !state.host || !state.token) return;
+        state.refreshTimer = window.setInterval(() => {
+          refreshSessions(false);
+        }, state.refreshInterval);
+      }
+
+      async function refreshSessions(showSpinner = true) {
+        if (!state.host || !state.token) {
+          updateConnectionStatus(false, "Needs config");
+          return;
+        }
+        if (showSpinner) toggleLoading(true);
+        try {
+          const listPayload = await invokeTool("sessions_list", {
+            activeMinutes: Number(elements.activeMinutesInput.value || 60),
+            messageLimit: Number(elements.messageLimitInput.value || 3),
+          });
+          const sessions = parseListResponse(listPayload)
+            .map(normalizeSession)
+            .sort((a, b) => Date.parse(b.lastActivity || 0) - Date.parse(a.lastActivity || 0));
+          state.sessions = sessions;
+          updateConnectionStatus(true);
+          if (state.selectedSessionKey && !sessions.some((session) => session.key === state.selectedSessionKey)) {
+            state.selectedSessionKey = "";
+            localStorage.removeItem(STORAGE_SELECTED);
+          }
+          renderRoster();
+          renderSessions();
+          updateFooter(listPayload);
+          if (state.selectedSessionKey) {
+            await loadSessionDetail(state.selectedSessionKey);
+          } else {
+            renderSessionDetail();
+          }
+        } catch (error) {
+          updateConnectionStatus(false, "Connection lost");
+          showToast(error.message || "Unable to refresh sessions");
+        } finally {
+          if (showSpinner) toggleLoading(false);
+        }
+      }
+
+      async function loadSessionDetail(sessionKey) {
+        if (!sessionKey) return;
+        try {
+          const [statusPayload, historyPayload] = await Promise.all([
+            invokeTool("session_status", { sessionKey }),
+            invokeTool("sessions_history", { sessionKey, limit: 20, includeTools: true }),
+          ]);
+          const raw = unwrapResult(statusPayload);
+          const statusText = raw?.statusText || "";
+          // Parse structured info from statusText lines
+          const modelMatch = statusText.match(/Model:\s*(\S+)/);
+          const tokenMatch = statusText.match(/Tokens:\s*([\d.]+[km]?)\s*in\s*\/\s*([\d.]+[km]?)\s*out/i);
+          const contextMatch = statusText.match(/Context:\s*([\d.]+[km]?)\/([\d.]+[km]?)\s*\((\d+)%\)/i);
+          const versionMatch = statusText.match(/OpenClaw\s+([\d.]+)/);
+          const uptimeMatch = statusText.match(/updated\s+(.+?)(?:\n|$)/);
+          if (versionMatch) state.gatewayVersion = versionMatch[1];
+          function parseTokenNum(s) {
+            if (!s) return 0;
+            s = s.toLowerCase();
+            if (s.endsWith("k")) return Math.round(parseFloat(s) * 1000);
+            if (s.endsWith("m")) return Math.round(parseFloat(s) * 1000000);
+            return parseInt(s, 10) || 0;
+          }
+          const status = {
+            model: modelMatch?.[1] || "",
+            usage: {
+              input: tokenMatch ? parseTokenNum(tokenMatch[1]) : 0,
+              output: tokenMatch ? parseTokenNum(tokenMatch[2]) : 0,
+              total: contextMatch ? parseTokenNum(contextMatch[1]) : 0,
+            },
+            cost: null,
+            uptime: uptimeMatch?.[1] || "unknown",
+            statusText,
+          };
+          state.statusBySession.set(sessionKey, status);
+          state.historyBySession.set(sessionKey, parseMessages(historyPayload));
+          renderSessionDetail();
+        } catch (error) {
+          showToast(error.message || "Failed loading session detail");
+        }
+      }
+
+      async function onSteerSubmit(event) {
+        event.preventDefault();
+        const input = document.getElementById("steerInput");
+        const button = document.getElementById("steerSendButton");
+        const message = input.value.trim();
+        if (!message || !state.selectedSessionKey) return;
+        button.disabled = true;
+        button.classList.add("opacity-60", "cursor-not-allowed");
+        try {
+          await invokeTool("sessions_send", {
+            sessionKey: state.selectedSessionKey,
+            message,
+          });
+          input.value = "";
+          await loadSessionDetail(state.selectedSessionKey);
+          await refreshSessions(false);
+          showToast("Steer message sent", "success");
+        } catch (error) {
+          showToast(error.message || "Failed to send message");
+        } finally {
+          button.disabled = false;
+          button.classList.remove("opacity-60", "cursor-not-allowed");
+        }
+      }
+
+      function selectSession(sessionKey) {
+        state.selectedSessionKey = sessionKey;
+        localStorage.setItem(STORAGE_SELECTED, sessionKey);
+        renderSessions();
+        renderSessionDetail();
+        loadSessionDetail(sessionKey);
+      }
+
+      function openSettings(lock = false) {
+        state.settingsLocked = lock;
+        elements.settingsModal.classList.remove("hidden");
+        elements.settingsModal.classList.add("flex");
+        elements.cancelSettingsButton.classList.toggle("hidden", lock);
+      }
+
+      function closeSettings() {
+        if (state.settingsLocked) return;
+        elements.settingsModal.classList.add("hidden");
+        elements.settingsModal.classList.remove("flex");
+      }
+
+      function loadStoredConfig() {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        try {
+          const parsed = JSON.parse(raw);
+          if (!parsed.host || !parsed.token) return false;
+          state.host = normalizeHost(parsed.host);
+          state.token = parsed.token;
+          elements.hostInput.value = state.host;
+          elements.tokenInput.value = state.token;
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      function setupEventListeners() {
+        elements.refreshButton.addEventListener("click", () => refreshSessions(true));
+        elements.settingsButton.addEventListener("click", () => openSettings(false));
+        elements.cancelSettingsButton.addEventListener("click", closeSettings);
+        elements.autoRefreshToggle.addEventListener("change", () => {
+          state.autoRefresh = elements.autoRefreshToggle.checked;
+          scheduleRefresh();
+        });
+        elements.intervalSelect.addEventListener("change", () => {
+          const value = elements.intervalSelect.value;
+          if (value === "manual") {
+            state.autoRefresh = false;
+            elements.autoRefreshToggle.checked = false;
+          } else {
+            state.refreshInterval = Number(value);
+          }
+          scheduleRefresh();
+        });
+        elements.settingsForm.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          try {
+            state.host = normalizeHost(elements.hostInput.value);
+            state.token = elements.tokenInput.value.trim();
+            if (!state.host || !state.token) throw new Error("Host and token are required");
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ host: state.host, token: state.token }));
+            state.settingsLocked = false;
+            closeSettings();
+            scheduleRefresh();
+            await refreshSessions(true);
+          } catch (error) {
+            showToast(error.message || "Invalid settings");
+          }
+        });
+      }
+
+      function bootstrap() {
+        setupEventListeners();
+        renderRoster();
+        renderSessions();
+        renderSessionDetail();
+        if (loadStoredConfig()) {
+          scheduleRefresh();
+          refreshSessions(true);
+        } else {
+          openSettings(true);
+        }
+      }
+
+      bootstrap();
+    </script>
+  </body>
+</html>
