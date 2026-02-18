@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>OpenClaw Dashboard</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d1117'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' font-size='34'%3E%F0%9F%A6%9E%3C/text%3E%3C/svg%3E"
+    />
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
       tailwind.config = {
@@ -24,8 +29,8 @@
       };
     </script>
   </head>
-  <body class="h-full bg-ocBg text-ocText">
-    <div class="min-h-full flex flex-col">
+  <body class="h-full overflow-hidden bg-ocBg text-ocText">
+    <div class="flex h-full min-h-full flex-col">
       <header class="border-b border-ocBorder bg-ocCard/80 backdrop-blur">
         <div class="mx-auto w-full max-w-[1700px] px-4 py-3">
           <div class="flex flex-wrap items-center gap-3">
@@ -41,7 +46,7 @@
               <button
                 id="refreshButton"
                 type="button"
-                class="rounded-md border border-ocBorder bg-ocCard px-3 py-1.5 text-sm hover:border-ocAccent"
+                class="rounded-md border border-ocBorder bg-ocCard px-3 py-1.5 text-sm transition hover:border-ocAccent disabled:cursor-not-allowed"
               >
                 Refresh
               </button>
@@ -58,19 +63,6 @@
                   <option value="manual">manual</option>
                 </select>
               </div>
-              <div id="loadingIndicator" class="hidden items-center gap-2 text-sm text-ocAccent">
-                <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" opacity="0.2"></circle>
-                  <path
-                    d="M22 12a10 10 0 0 1-10 10"
-                    stroke="currentColor"
-                    stroke-width="3"
-                    fill="none"
-                    stroke-linecap="round"
-                  ></path>
-                </svg>
-                <span>Refreshing</span>
-              </div>
               <button
                 id="settingsButton"
                 type="button"
@@ -84,16 +76,16 @@
         </div>
       </header>
 
-      <main class="mx-auto w-full max-w-[1700px] flex-1 px-4 py-4">
-        <div class="grid h-full grid-cols-1 gap-4 lg:grid-cols-12">
-          <section class="rounded-lg border border-ocBorder bg-ocCard p-4 lg:col-span-2">
+      <main class="mx-auto flex w-full max-w-[1700px] flex-1 min-h-0 px-4 py-4">
+        <div class="grid h-full min-h-0 w-full grid-cols-1 gap-4 lg:grid-cols-12">
+          <section class="flex min-h-0 flex-col rounded-lg border border-ocBorder bg-ocCard p-4 lg:col-span-2">
             <div class="mb-3 flex items-center justify-between">
               <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Agent Roster</h2>
             </div>
-            <div id="agentRoster" class="space-y-2"></div>
+            <div id="agentRoster" class="max-h-[70vh] space-y-2 overflow-y-auto pr-1"></div>
           </section>
 
-          <section class="rounded-lg border border-ocBorder bg-ocCard p-4 lg:col-span-5">
+          <section class="flex min-h-0 flex-col rounded-lg border border-ocBorder bg-ocCard p-4 lg:col-span-5">
             <div class="mb-3 flex flex-wrap items-center gap-2">
               <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Active Sessions</h2>
               <div class="ml-auto flex flex-wrap items-center gap-2 text-xs">
@@ -121,12 +113,12 @@
                 </label>
               </div>
             </div>
-            <div id="sessionsList" class="space-y-3"></div>
+            <div id="sessionsList" class="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1"></div>
           </section>
 
-          <section class="rounded-lg border border-ocBorder bg-ocCard p-4 lg:col-span-5">
+          <section class="flex min-h-0 flex-col rounded-lg border border-ocBorder bg-ocCard p-4 lg:col-span-5">
             <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-300">Session Detail</h2>
-            <div id="sessionDetail" class="h-full"></div>
+            <div id="sessionDetail" class="flex h-full min-h-0 flex-col"></div>
           </section>
         </div>
       </main>
@@ -215,7 +207,6 @@
         autoRefreshToggle: document.getElementById("autoRefreshToggle"),
         intervalSelect: document.getElementById("intervalSelect"),
         settingsButton: document.getElementById("settingsButton"),
-        loadingIndicator: document.getElementById("loadingIndicator"),
         agentRoster: document.getElementById("agentRoster"),
         sessionsList: document.getElementById("sessionsList"),
         sessionDetail: document.getElementById("sessionDetail"),
@@ -252,9 +243,21 @@
         return text.length > max ? `${text.slice(0, max - 1)}…` : text;
       }
 
+      function parseTimestamp(value) {
+        if (typeof value === "number" && Number.isFinite(value)) return value;
+        if (typeof value !== "string") return Number.NaN;
+        const input = value.trim();
+        if (!input) return Number.NaN;
+        if (/^\d+$/.test(input)) {
+          const ts = Number(input);
+          return ts > 1_000_000_000_000 ? ts : ts * 1000;
+        }
+        const parsed = Date.parse(input);
+        return Number.isNaN(parsed) ? Number.NaN : parsed;
+      }
+
       function formatRelativeTime(value) {
-        if (!value) return "unknown";
-        const ts = typeof value === "number" ? value : Date.parse(value);
+        const ts = parseTimestamp(value);
         if (Number.isNaN(ts)) return "unknown";
         const diff = Math.max(0, Date.now() - ts);
         const sec = Math.floor(diff / 1000);
@@ -267,13 +270,26 @@
         return `${Math.floor(hrs / 24)}d ago`;
       }
 
+      function formatMessageTimestamp(value) {
+        const ts = parseTimestamp(value);
+        if (Number.isNaN(ts)) return "unknown";
+        if (Date.now() - ts < 43_200_000) return formatRelativeTime(ts);
+        return new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      }
+
       function showToast(message, kind = "error") {
         const tone = kind === "success" ? "bg-ocSuccess/20 border-ocSuccess" : "bg-ocError/20 border-ocError";
         const toast = document.createElement("div");
-        toast.className = `max-w-sm rounded border px-3 py-2 text-sm ${tone}`;
+        toast.className = `max-w-sm translate-y-2 rounded border px-3 py-2 text-sm opacity-0 transition duration-300 ${tone}`;
         toast.textContent = message;
         elements.toastContainer.appendChild(toast);
-        window.setTimeout(() => toast.remove(), 4200);
+        window.requestAnimationFrame(() => {
+          toast.classList.remove("translate-y-2", "opacity-0");
+        });
+        window.setTimeout(() => {
+          toast.classList.add("translate-y-2", "opacity-0");
+          window.setTimeout(() => toast.remove(), 300);
+        }, 3900);
       }
 
       function updateConnectionStatus(connected, label = "") {
@@ -283,8 +299,10 @@
       }
 
       function toggleLoading(show) {
-        elements.loadingIndicator.classList.toggle("hidden", !show);
-        elements.loadingIndicator.classList.toggle("flex", show);
+        elements.refreshButton.disabled = show;
+        elements.refreshButton.classList.toggle("animate-pulse", show);
+        elements.refreshButton.classList.toggle("opacity-80", show);
+        elements.refreshButton.textContent = show ? "Refreshing…" : "Refresh";
       }
 
       function getAgentInfo(agentId) {
@@ -299,6 +317,18 @@
           if (values.some((value) => value.includes(id))) return id;
         }
         return "unknown";
+      }
+
+      function formatSessionKey(sessionKey, agentId) {
+        const parts = String(sessionKey || "").split(":").filter(Boolean);
+        const fallbackAgent = parts[1] || agentId;
+        const agent = getAgentInfo(fallbackAgent);
+        return `${agent.name} · ${parts[2] || parts[1] || "session"}`;
+      }
+
+      function extractGatewayVersion(statusText) {
+        const match = String(statusText || "").match(/OpenClaw\s+([0-9]+(?:\.[0-9A-Za-z-]+)*)/i);
+        return match ? match[1] : "";
       }
 
       function extractText(value) {
@@ -324,32 +354,42 @@
         const status = String(session?.status || session?.state || "").toLowerCase();
         if (status.includes("error") || session?.error) return "error";
         if (status.includes("run") || status.includes("active")) return "running";
-        const lastTs = Date.parse(session.lastActivity || session.updatedAt || session.timestamp || "");
+        const lastTs = parseTimestamp(session.lastActivity || session.updatedAt || session.timestamp);
         return !Number.isNaN(lastTs) && Date.now() - lastTs < 120000 ? "running" : "idle";
       }
 
       function normalizeSession(raw) {
         const key = String(raw?.sessionKey || raw?.key || raw?.id || "unknown");
+        const agentId = detectAgentId(raw);
         const messageCandidates = raw?.messages || raw?.preview || [];
-        const messages = Array.isArray(messageCandidates) ? messageCandidates.slice(-3).map((entry) => {
-          let text = "";
-          if (Array.isArray(entry?.content)) {
-            text = entry.content.filter((c) => c.type === "text").map((c) => c.text).join(" ");
-          } else {
-            text = extractText(entry?.content ?? entry?.message ?? entry);
-          }
-          return { role: entry?.role || "assistant", content: truncate(text, 120) };
-        }) : [];
+        const messages = Array.isArray(messageCandidates)
+          ? messageCandidates
+              .slice(-Math.max(1, Number(elements.messageLimitInput.value) || 3))
+              .map((entry) => {
+                let text = "";
+                if (Array.isArray(entry?.content)) {
+                  text = entry.content
+                    .filter((c) => c?.type === "text" && c?.text)
+                    .map((c) => c.text)
+                    .join(" ");
+                } else {
+                  text = extractText(entry?.content ?? entry?.message ?? entry);
+                }
+                return { role: entry?.role || "assistant", content: truncate(text, 120) };
+              })
+          : [];
         return {
           key,
+          shortKey: formatSessionKey(key, agentId),
           full: raw,
-          agentId: detectAgentId(raw),
+          displayName: raw?.displayName || "",
+          agentId,
           channel: raw?.channel || raw?.lastChannel || "unknown",
           chatType: raw?.chatType || raw?.chat || raw?.kind || "dm",
           model: raw?.model || raw?.status?.model || "unknown",
-          usage: { input: 0, output: 0, total: Number(raw?.totalTokens ?? 0) },
+          usage: normalizeUsage(raw),
           cost: raw?.cost ?? null,
-          lastActivity: raw?.lastActivity || raw?.updatedAt || raw?.timestamp || "",
+          lastActivity: raw?.updatedAt ?? raw?.lastActivity ?? raw?.timestamp ?? "",
           status: getStatus(raw),
           messages,
         };
@@ -377,45 +417,52 @@
         const list = Array.isArray(unwrapped) ? unwrapped : unwrapped?.messages || unwrapped?.items || unwrapped?.data || [];
         if (!Array.isArray(list)) return [];
         const result = [];
+        const toolCalls = new Map();
         for (const msg of list) {
           const role = String(msg?.role || msg?.type || "assistant");
           const ts = msg?.timestamp || msg?.time || msg?.createdAt || "";
-          // OpenClaw content is an array of typed blocks
+          if (role === "toolResult") {
+            const text = Array.isArray(msg?.content)
+              ? msg.content.filter((block) => block?.type === "text" && block?.text).map((block) => block.text).join("\n")
+              : extractText(msg.content);
+            const toolCallId = String(msg?.toolCallId || "");
+            const linkedCall = toolCallId ? toolCalls.get(toolCallId) : null;
+            if (linkedCall) {
+              linkedCall.toolResult = text || "[empty]";
+              linkedCall.toolResultTimestamp = ts;
+              if (!linkedCall.toolName && msg?.toolName) linkedCall.toolName = msg.toolName;
+              continue;
+            }
+            result.push({ type: "toolResult", role, content: text || "[empty]", timestamp: ts, toolName: msg?.toolName || "tool_result" });
+            continue;
+          }
           if (Array.isArray(msg?.content)) {
+            const textParts = [];
             for (const block of msg.content) {
-              if (block.type === "thinking") continue; // skip thinking blocks
-              if (block.type === "toolCall") {
-                result.push({
-                  role: "tool",
-                  content: JSON.stringify(block.arguments || {}, null, 2),
-                  timestamp: ts,
+              if (block?.type === "thinking") continue;
+              if (block?.type === "toolCall") {
+                const call = {
+                  type: "toolCall",
+                  role: "toolCall",
+                  id: String(block.id || ""),
                   toolName: block.name || "tool_call",
-                  toolArgs: block.arguments || null,
-                });
-              } else if (block.type === "text" && block.text) {
-                result.push({ role, content: block.text, timestamp: ts, toolName: "", toolArgs: null });
+                  toolArgs: block.arguments ?? {},
+                  timestamp: ts,
+                  toolResult: "",
+                  toolResultTimestamp: "",
+                };
+                result.push(call);
+                if (call.id) toolCalls.set(call.id, call);
+              } else if (block?.type === "text" && block?.text) {
+                textParts.push(block.text);
               }
             }
-          } else if (role === "toolResult") {
-            const text = Array.isArray(msg.content)
-              ? msg.content.map((c) => c.text || "").join("\n")
-              : extractText(msg.content);
-            result.push({
-              role: "tool",
-              content: text,
-              timestamp: ts,
-              toolName: msg.toolName || "result",
-              toolArgs: null,
-            });
-          } else {
-            result.push({
-              role,
-              content: extractText(msg?.content ?? msg?.message ?? ""),
-              timestamp: ts,
-              toolName: msg?.toolName || "",
-              toolArgs: msg?.args || msg?.arguments || null,
-            });
+            const text = textParts.join("\n").trim();
+            if (text) result.push({ type: "message", role, content: text, timestamp: ts });
+            continue;
           }
+          const content = extractText(msg?.content ?? msg?.message ?? "").trim();
+          if (content) result.push({ type: "message", role, content, timestamp: ts });
         }
         return result;
       }
@@ -441,14 +488,16 @@
         if (data?.ok === false) {
           throw new Error(data?.error || "Gateway returned an error");
         }
-        return data?.result ?? data?.data ?? data;
+        return data;
       }
 
       function renderRoster() {
         const activityByAgent = new Map();
         for (const session of state.sessions) {
           const existing = activityByAgent.get(session.agentId);
-          if (!existing || Date.parse(session.lastActivity || 0) > Date.parse(existing.lastActivity || 0)) {
+          const sessionTs = parseTimestamp(session.lastActivity) || 0;
+          const existingTs = parseTimestamp(existing?.lastActivity) || 0;
+          if (!existing || sessionTs > existingTs) {
             activityByAgent.set(session.agentId, session);
           }
         }
@@ -506,8 +555,9 @@
               }">
                 <div class="flex items-start justify-between gap-2">
                   <div>
-                    <div class="font-medium">${escapeHtml(agent.emoji)} ${escapeHtml(agent.name)} · ${escapeHtml(truncate(session.key, 22))}</div>
-                    <div class="text-xs text-slate-400">${escapeHtml(session.channel)} · ${escapeHtml(session.chatType)} · ${escapeHtml(session.model)}</div>
+                    <div class="font-medium">${escapeHtml(agent.emoji)} ${escapeHtml(session.shortKey)}</div>
+                    <div class="text-xs text-slate-400">${escapeHtml(session.displayName || `${session.channel} · ${session.chatType}`)}</div>
+                    <div class="text-[11px] text-slate-500">${escapeHtml(session.model)} · ${escapeHtml(session.key)}</div>
                   </div>
                   <span class="text-xs font-semibold uppercase ${statusClass}">${escapeHtml(session.status)}</span>
                 </div>
@@ -547,17 +597,39 @@
         const messageRows = history.length
           ? history
               .map((msg) => {
-                const role = msg.role.toLowerCase();
-                if (role.includes("tool") || msg.toolName) {
-                  const toolName = msg.toolName || "tool_call";
-                  const args = msg.toolArgs == null ? msg.content : JSON.stringify(msg.toolArgs, null, 2);
+                if (msg.type === "toolCall") {
+                  const args = JSON.stringify(msg.toolArgs ?? {}, null, 2);
+                  const resultTimestamp = msg.toolResultTimestamp ? ` · ${formatMessageTimestamp(msg.toolResultTimestamp)}` : "";
                   return `
                     <details class="rounded border border-ocBorder bg-orange-500/10 p-2 text-xs">
-                      <summary class="cursor-pointer font-medium text-orange-300">${escapeHtml(toolName)} · ${escapeHtml(truncate(args, 80))}</summary>
-                      <pre class="mt-2 whitespace-pre-wrap break-words text-orange-100">${escapeHtml(args)}</pre>
+                      <summary class="cursor-pointer font-medium text-orange-300">tool call · ${escapeHtml(msg.toolName)} · ${escapeHtml(
+                        formatMessageTimestamp(msg.timestamp),
+                      )}</summary>
+                      <div class="mt-2 space-y-2">
+                        <pre class="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded border border-orange-300/30 bg-black/20 p-2 text-orange-100">${escapeHtml(args)}</pre>
+                        ${
+                          msg.toolResult
+                            ? `<details class="rounded border border-orange-300/30 bg-black/20 p-2">
+                                 <summary class="cursor-pointer text-orange-200">tool result${escapeHtml(resultTimestamp)}</summary>
+                                 <pre class="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words text-orange-100">${escapeHtml(msg.toolResult)}</pre>
+                               </details>`
+                            : '<div class="text-[11px] text-orange-200/80">waiting for tool result…</div>'
+                        }
+                      </div>
                     </details>
                   `;
                 }
+                if (msg.type === "toolResult") {
+                  return `
+                    <details class="rounded border border-ocBorder bg-orange-500/10 p-2 text-xs">
+                      <summary class="cursor-pointer font-medium text-orange-300">${escapeHtml(msg.toolName || "tool_result")} · ${escapeHtml(
+                        formatMessageTimestamp(msg.timestamp),
+                      )}</summary>
+                      <pre class="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words text-orange-100">${escapeHtml(msg.content || "[empty]")}</pre>
+                    </details>
+                  `;
+                }
+                const role = String(msg.role || "assistant").toLowerCase();
                 const tone =
                   role === "user"
                     ? "border-blue-400/40 bg-blue-500/10 text-blue-100"
@@ -567,18 +639,20 @@
                 return `
                   <div class="rounded border p-2 text-sm ${tone}">
                     <div class="mb-1 text-[11px] uppercase tracking-wide text-slate-300">${escapeHtml(msg.role)} · ${escapeHtml(
-                      formatRelativeTime(msg.timestamp),
+                      formatMessageTimestamp(msg.timestamp),
                     )}</div>
-                    <div class="whitespace-pre-wrap break-words">${escapeHtml(msg.content || "[empty]")}</div>
+                    <div class="max-h-60 overflow-auto whitespace-pre-wrap break-words pr-1">${escapeHtml(msg.content || "[empty]")}</div>
                   </div>
                 `;
               })
               .join("")
           : '<div class="rounded border border-dashed border-ocBorder px-3 py-6 text-center text-xs text-slate-400">No message history</div>';
         elements.sessionDetail.innerHTML = `
-          <div class="flex h-full min-h-[500px] flex-col gap-3">
-            <div class="rounded border border-ocBorder p-2 text-xs whitespace-pre-wrap font-mono">${escapeHtml(status.statusText || `Session: ${key}\nModel: ${session.model}\nTokens: ${session.usage.total}`)}</div>
-            <div id="messageHistory" class="flex-1 space-y-2 overflow-y-auto rounded border border-ocBorder p-2">${messageRows}</div>
+          <div class="flex h-full min-h-0 flex-col gap-3">
+            <div class="max-h-48 overflow-auto rounded border border-ocBorder p-2 text-xs font-mono whitespace-pre-wrap">${escapeHtml(
+              status.statusText || `Session: ${key}\nModel: ${session.model}\nTokens: ${session.usage.total}`,
+            )}</div>
+            <div id="messageHistory" class="flex-1 min-h-0 space-y-2 overflow-y-auto rounded border border-ocBorder p-2">${messageRows}</div>
             <form id="steerForm" class="flex gap-2">
               <input
                 id="steerInput"
@@ -596,20 +670,9 @@
       }
 
       function updateFooter(listPayload) {
-        let hostLabel = "not configured";
-        let portLabel = "n/a";
-        if (state.host) {
-          try {
-            const url = new URL(state.host);
-            hostLabel = url.hostname;
-            portLabel = url.port || "18789";
-          } catch {
-            hostLabel = state.host;
-            portLabel = "18789";
-          }
-        }
-        state.gatewayVersion = listPayload?.version || listPayload?.gateway?.version || state.gatewayVersion;
-        elements.gatewayInfo.textContent = `Gateway: ${hostLabel}:${portLabel} · v${state.gatewayVersion}`;
+        const details = unwrapResult(listPayload);
+        state.gatewayVersion = details?.version || details?.gateway?.version || state.gatewayVersion;
+        elements.gatewayInfo.textContent = `Gateway: localhost:18789 · v${state.gatewayVersion}`;
         elements.lastRefreshInfo.textContent = `Last refresh: ${new Date().toLocaleTimeString()}`;
         elements.sessionCountInfo.textContent = `Active sessions: ${state.sessions.length}`;
       }
@@ -638,7 +701,7 @@
           });
           const sessions = parseListResponse(listPayload)
             .map(normalizeSession)
-            .sort((a, b) => Date.parse(b.lastActivity || 0) - Date.parse(a.lastActivity || 0));
+            .sort((a, b) => (parseTimestamp(b.lastActivity) || 0) - (parseTimestamp(a.lastActivity) || 0));
           state.sessions = sessions;
           updateConnectionStatus(true);
           if (state.selectedSessionKey && !sessions.some((session) => session.key === state.selectedSessionKey)) {
@@ -674,9 +737,9 @@
           const modelMatch = statusText.match(/Model:\s*(\S+)/);
           const tokenMatch = statusText.match(/Tokens:\s*([\d.]+[km]?)\s*in\s*\/\s*([\d.]+[km]?)\s*out/i);
           const contextMatch = statusText.match(/Context:\s*([\d.]+[km]?)\/([\d.]+[km]?)\s*\((\d+)%\)/i);
-          const versionMatch = statusText.match(/OpenClaw\s+([\d.]+)/);
+          const versionMatch = extractGatewayVersion(statusText);
           const uptimeMatch = statusText.match(/updated\s+(.+?)(?:\n|$)/);
-          if (versionMatch) state.gatewayVersion = versionMatch[1];
+          if (versionMatch) state.gatewayVersion = versionMatch;
           function parseTokenNum(s) {
             if (!s) return 0;
             s = s.toLowerCase();
